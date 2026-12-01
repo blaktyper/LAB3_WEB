@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:h="jakarta.faces.html">
+
+<h:head>
+    <title>Регистрация</title>
+</h:head>
+
+<h:body>
+    <h1>Регистрация</h1>
+
+    <h:messages globalOnly="true" />
+
+    <h:form>
+        <h:panelGrid columns="2">
+
+            <h:outputLabel for="username" value="Логин:" />
+            <h:inputText id="username"
+                         value="#{authBean.username}"
+                         required="true"
+                         maxlength="50" />
+
+            <h:outputLabel for="password" value="Пароль:" />
+            <h:inputSecret id="password"
+                           value="#{authBean.password}"
+                           required="true"
+                           maxlength="128" />
+
+        </h:panelGrid>
+
+        <h:commandButton value="Зарегистрироваться"
+                         action="#{authBean.register}" />
+
+        <h:link outcome="login" value="Уже есть аккаунт? Войти" />
+    </h:form>
+</h:body>
+
+</html>

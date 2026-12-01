@@ -1,15 +1,16 @@
+
 package org.example.controller;
 
 import jakarta.enterprise.inject.spi.CDI;
 import jakarta.inject.Inject;
 import jakarta.json.*;
+import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import org.example.entity.*;
 import org.example.service.*;
 
 import java.io.*;
-import java.util.*;
 
 @WebServlet("/internal/area-admin")
 public class AreaAdminServlet extends HttpServlet {
@@ -62,9 +63,7 @@ public class AreaAdminServlet extends HttpServlet {
                     .add("offsetX", draft.getOffsetX())
                     .add("offsetY", draft.getOffsetY())
                     .add("rotationDegrees", draft.getRotationDegrees())
-                    .add("version", draft.getLockVersion() == null
-                            ? 0
-                            : draft.getLockVersion())
+                    .add("version", draft.getLockVersion())
                     .add("updatedAt", draft.getUpdatedAt().toString())
                     .build();
 
@@ -111,13 +110,13 @@ public class AreaAdminServlet extends HttpServlet {
                     .add("offsetX", draft.getOffsetX())
                     .add("offsetY", draft.getOffsetY())
                     .add("rotationDegrees", draft.getRotationDegrees())
-                    .add("version", draft.getLockVersion() == null
-                            ? 0
-                            : draft.getLockVersion())
+                    .add("version", draft.getLockVersion())
                     .build();
 
             sendJson(response, 200, result);
 
+        } catch (OptimisticLockException e) {
+            sendError(response, 409, "Черновик изменён другим администратором. Загрузите его заново");
         } catch (IllegalArgumentException e) {
             sendError(response, 400, e.getMessage());
         } catch (JsonException e) {
@@ -199,3 +198,4 @@ public class AreaAdminServlet extends HttpServlet {
         sendJson(response, status, json);
     }
 }
+

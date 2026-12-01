@@ -1,12 +1,63 @@
 
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml"
-      xmlns:h="jakarta.faces.html">
+      xmlns:h="jakarta.faces.html"
+      xmlns:f="jakarta.faces.core">
 <h:head>
     <title>Лабораторная работа №3</title>
 </h:head>
 <h:body>
     <h1>Лабораторная работа №3</h1>
+
+    <h2>Проверка точки</h2>
+
+    <h:form id="pointForm">
+        <p>
+            <h:outputLabel for="x" value="X:"/>
+            <h:inputText id="x" value="#{pointBean.x}" required="true"/>
+        </p>
+
+        <p>
+            <h:outputLabel for="y" value="Y:"/>
+            <h:inputText id="y" value="#{pointBean.y}" required="true"/>
+        </p>
+
+        <p>
+            <h:outputLabel for="r" value="R:"/>
+            <h:selectOneMenu id="r" value="#{pointBean.r}">
+                <f:selectItem itemValue="1" itemLabel="1"/>
+                <f:selectItem itemValue="1.5" itemLabel="1.5"/>
+                <f:selectItem itemValue="2" itemLabel="2"/>
+                <f:selectItem itemValue="2.5" itemLabel="2.5"/>
+                <f:selectItem itemValue="3" itemLabel="3"/>
+            </h:selectOneMenu>
+        </p>
+
+        <h:commandButton id="submit"
+                         value="Проверить"
+                         action="#{pointBean.check}">
+            <f:ajax execute="@form"
+                    render="message"
+                    onevent="pointAjaxComplete"/>
+        </h:commandButton>
+
+        <p>
+            <h:outputText id="message" value="#{pointBean.message}"/>
+        </p>
+    </h:form>
+
+    <h2>График</h2>
+    <p>Нажми на график, чтобы выбрать координаты и проверить точку.</p>
+
+    <div id="areaData"
+         data-offset-x="#{pointBean.offsetX}"
+         data-offset-y="#{pointBean.offsetY}"
+         data-rotation="#{pointBean.rotationDegrees}">
+    </div>
+
+    <canvas id="graph" width="500" height="500"
+            style="border: 1px solid black; cursor: crosshair;">
+    </canvas>
 
     <h2>История проверок</h2>
 
@@ -45,8 +96,6 @@
     <span id="pageInfo">Страница 1</span>
     <button type="button" id="next">Далее</button>
 
-    <p id="message"></p>
-
     <script>
         let page = 0;
         let totalPages = 0;
@@ -65,23 +114,16 @@
                 version: document.getElementById("version").value
             });
 
-            if (params.get("hit") === "all") {
-                params.delete("hit");
-            }
-
-            if (!params.get("version")) {
-                params.delete("version");
-            }
+            if (params.get("hit") === "all") params.delete("hit");
+            if (!params.get("version")) params.delete("version");
 
             const response = await fetch("api/history?" + params.toString());
             const body = document.getElementById("history");
-            const message = document.getElementById("message");
 
             body.replaceChildren();
-            message.textContent = "";
 
             if (!response.ok) {
-                message.textContent = "Ошибка загрузки истории: " + response.status;
+                body.textContent = "Ошибка загрузки истории";
                 return;
             }
 
@@ -118,6 +160,102 @@
             document.getElementById("next").disabled = page + 1 >= totalPages;
         }
 
+        function drawGraph() {
+            const canvas = document.getElementById("graph");
+            const ctx = canvas.getContext("2d");
+
+            const center = 250;
+            const scale = 60;
+            const r = Number(document.getElementById("pointForm:r").value);
+            const area = document.getElementById("areaData");
+
+            ctx.clearRect(0, 0, 500, 500);
+
+            ctx.beginPath();
+            ctx.moveTo(center, 0);
+            ctx.lineTo(center, 500);
+            ctx.moveTo(0, center);
+            ctx.lineTo(500, center);
+            ctx.stroke();
+
+            ctx.save();
+            ctx.translate(center, center);
+            ctx.scale(scale, -scale);
+            ctx.translate(
+                Number(area.dataset.offsetX),
+                Number(area.dataset.offsetY)
+            );
+            ctx.rotate(Number(area.dataset.rotation) * Math.PI / 180);
+
+            ctx.fillStyle = "rgba(50, 120, 220, 0.35)";
+            ctx.strokeStyle = "blue";
+            ctx.lineWidth = 1 / scale;
+
+            ctx.beginPath();
+            ctx.rect(0, 0, r, r / 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(0, 0, r, Math.PI, Math.PI * 1.5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(r / 2, 0);
+            ctx.lineTo(0, -r);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function pointAjaxComplete(data) {
+            if (data.status === "success") {
+                loadHistory(0);
+            }
+        }
+
+        function snapY(value) {
+            let nearest = -4.5;
+
+            for (let y = -4.5; y &lt;= 2.5; y += 0.5) {
+                if (Math.abs(y - value) &lt; Math.abs(nearest - value)) {
+                    nearest = y;
+                }
+            }
+
+            return nearest;
+        }
+
+        document.getElementById("graph").addEventListener("click", event => {
+            const canvas = event.currentTarget;
+            const rect = canvas.getBoundingClientRect();
+
+            const rawX = (event.clientX - rect.left - 250) / 60;
+            const rawY = (250 - event.clientY + rect.top) / 60;
+
+            const x = Math.max(-2, Math.min(2, Math.round(rawX * 2) / 2));
+            const y = snapY(rawY);
+
+            const r = Number(document.getElementById("pointForm:r").value);
+
+            if (![1, 1.5, 2, 2.5, 3].includes(r)) {
+                return;
+            }
+
+            document.getElementById("pointForm:x").value = x;
+            document.getElementById("pointForm:y").value = y;
+
+            document.getElementById("pointForm:submit").click();
+        });
+
+        document.getElementById("pointForm:r")
+            .addEventListener("change", drawGraph);
+
         document.getElementById("apply").addEventListener("click", () => {
             loadHistory(0);
         });
@@ -130,6 +268,7 @@
             loadHistory(page + 1);
         });
 
+        drawGraph();
         loadHistory(0);
     </script>
 </h:body>

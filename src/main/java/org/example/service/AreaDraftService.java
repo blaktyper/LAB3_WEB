@@ -1,7 +1,9 @@
+
 package org.example.service;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
 import org.example.entity.AreaDraft;
@@ -51,15 +53,12 @@ public class AreaDraftService {
 
         if (expectedVersion == null
                 || !expectedVersion.equals(draft.getLockVersion())) {
-            throw new IllegalArgumentException("Черновик уже был изменён. Обновите страницу");
+            throw new OptimisticLockException(
+                    "Черновик уже был изменён. Загрузите его заново"
+            );
         }
 
-        draft.update(
-                offsetX,
-                offsetY,
-                rotationDegrees,
-                user
-        );
+        draft.update(offsetX, offsetY, rotationDegrees, user);
 
         entityManager.flush();
 

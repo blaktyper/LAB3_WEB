@@ -2,21 +2,14 @@
 package org.example.controller;
 
 import jakarta.enterprise.inject.spi.CDI;
-import jakarta.json.Json;
-import jakarta.json.JsonArray;
-import jakarta.json.JsonObject;
-import jakarta.json.JsonReader;
-import jakarta.servlet.ServletException;
+import jakarta.inject.Inject;
+import jakarta.json.*;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.HttpServlet;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.*;
 import org.example.entity.AreaVersion;
-import org.example.entity.CheckResult;
 import org.example.service.AreaVersionService;
 import org.example.service.CheckResultService;
 
-import jakarta.inject.Inject;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +27,7 @@ public class AreaCheckServlet extends HttpServlet {
     protected void doPost(
             HttpServletRequest request,
             HttpServletResponse response
-    ) throws ServletException, IOException {
+    ) throws IOException {
 
         if (!Boolean.TRUE.equals(request.getAttribute("internalApiRequest"))) {
             sendError(response, 404, "Страница не найдена");
@@ -55,25 +48,49 @@ public class AreaCheckServlet extends HttpServlet {
             return;
         }
 
+        String key = request.getHeader("Idempotency-Key");
+
+        if (key == null || key.isBlank() || key.length() > 100) {
+            sendError(response, 400, "Необходимо передать Idempotency-Key");
+            return;
+        }
+
+        List<double[]> points;
+
         try (JsonReader reader = Json.createReader(request.getInputStream())) {
-            JsonObject json = reader.readObject();
+            points = readPoints(reader.readObject());
 
-            List<double[]> points = readPoints(json);
-
-            AreaVersion areaVersion = areaVersionService.getCurrentVersion();
-
-            List<CheckResult> results = checkResultService.checkAndSaveBatch(
-                    authBean.getUserId(),
-                    areaVersion.getId(),
-                    points
-            );
-
-            sendResults(response, results, areaVersion.getVersionNumber());
+        } catch (JsonException e) {
+            sendError(response, 400, "Некорректный JSON");
+            return;
 
         } catch (IllegalArgumentException e) {
             sendError(response, 400, e.getMessage());
-        } catch (jakarta.json.JsonException e) {
-            sendError(response, 400, "Некорректный JSON");
+            return;
+        }
+
+        try {
+            AreaVersion areaVersion = areaVersionService.getCurrentVersion();
+
+            String result = checkResultService.checkAndSaveIdempotent(
+                    authBean.getUserId(),
+                    areaVersion.getId(),
+                    areaVersion.getVersionNumber(),
+                    key,
+                    points
+            );
+
+            response.setStatus(200);
+            response.setContentType("application/json");
+            response.setCharacterEncoding("UTF-8");
+            response.getWriter().write(result);
+
+        } catch (IllegalStateException e) {
+            sendError(response, 409, e.getMessage());
+
+        } catch (IllegalArgumentException e) {
+            sendError(response, 400, e.getMessage());
+
         } catch (Exception e) {
             sendError(response, 500, "Не удалось обработать запрос");
         }
@@ -83,6 +100,10 @@ public class AreaCheckServlet extends HttpServlet {
         List<double[]> points = new ArrayList<>();
 
         if (json.containsKey("points")) {
+            if (json.get("points").getValueType() != JsonValue.ValueType.ARRAY) {
+                throw new IllegalArgumentException("Поле points должно быть массивом");
+            }
+
             JsonArray array = json.getJsonArray("points");
 
             if (array.isEmpty()) {
@@ -94,9 +115,7 @@ public class AreaCheckServlet extends HttpServlet {
             }
 
             for (int i = 0; i < array.size(); i++) {
-                if (!array.get(i).getValueType().equals(
-                        jakarta.json.JsonValue.ValueType.OBJECT
-                )) {
+                if (array.get(i).getValueType() != JsonValue.ValueType.OBJECT) {
                     throw new IllegalArgumentException("Некорректный формат точки");
                 }
 
@@ -131,52 +150,20 @@ public class AreaCheckServlet extends HttpServlet {
         }
     }
 
-    private void sendResults(
-            HttpServletResponse response,
-            List<CheckResult> results,
-            Integer versionNumber
-    ) throws IOException {
-
-        response.setContentType("application/json");
-        response.setCharacterEncoding("UTF-8");
-
-        var builder = Json.createObjectBuilder();
-        var arrayBuilder = Json.createArrayBuilder();
-
-        for (CheckResult result : results) {
-            arrayBuilder.add(
-                    Json.createObjectBuilder()
-                            .add("id", result.getId())
-                            .add("x", result.getX())
-                            .add("y", result.getY())
-                            .add("r", result.getR())
-                            .add("hit", result.isHit())
-                            .add("createdAt", result.getCreatedAt().toString())
-            );
-        }
-
-        builder.add("areaVersion", versionNumber);
-        builder.add("results", arrayBuilder);
-
-        response.setStatus(HttpServletResponse.SC_OK);
-        response.getWriter().write(builder.build().toString());
-    }
-
     private void sendError(
             HttpServletResponse response,
             int status,
             String message
     ) throws IOException {
-
         response.setStatus(status);
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
 
-        String json = Json.createObjectBuilder()
-                .add("error", message)
-                .build()
-                .toString();
-
-        response.getWriter().write(json);
+        response.getWriter().write(
+                Json.createObjectBuilder()
+                        .add("error", message)
+                        .build()
+                        .toString()
+        );
     }
 }

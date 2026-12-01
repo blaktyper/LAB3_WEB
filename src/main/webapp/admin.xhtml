@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:h="jakarta.faces.html">
+
+<h:head>
+    <title>Панель администратора</title>
+    <meta charset="UTF-8"/>
+</h:head>
+
+<h:body>
+    <h1>Панель администратора</h1>
+
+    <h:panelGroup rendered="#{authBean.admin}">
+        <h2>Настройки области</h2>
+
+        <p>
+            Смещение X:
+            <input type="number" id="offsetX" step="any"/>
+        </p>
+
+        <p>
+            Смещение Y:
+            <input type="number" id="offsetY" step="any"/>
+        </p>
+
+        <p>
+            Угол поворота:
+            <input type="number" id="rotationDegrees" step="any"/>
+        </p>
+
+        <input type="hidden" id="draftVersion"/>
+
+        <button type="button" onclick="loadDraft()">Загрузить черновик</button>
+        <button type="button" onclick="saveDraft()">Сохранить черновик</button>
+        <button type="button" onclick="publishDraft()">Опубликовать версию</button>
+
+        <p id="message"></p>
+    </h:panelGroup>
+
+    <h:panelGroup rendered="#{not authBean.admin}">
+        <p>Доступ разрешён только администраторам.</p>
+    </h:panelGroup>
+
+    <p>
+        <a href="index.xhtml">Вернуться на главную</a>
+    </p>
+
+    <script type="text/javascript">
+        let csrfToken = '';
+
+        async function getCsrfToken() {
+            const response = await fetch('api/csrf');
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || 'Не удалось получить CSRF-токен');
+            }
+
+            csrfToken = data.token;
+        }
+
+        async function loadDraft() {
+            try {
+                const response = await fetch('api/admin/draft');
+                const data = await response.json();
+
+                if (!response.ok) {
+                    showMessage(data.error || 'Не удалось загрузить черновик');
+                    return;
+                }
+
+                document.getElementById('offsetX').value = data.offsetX;
+                document.getElementById('offsetY').value = data.offsetY;
+                document.getElementById('rotationDegrees').value = data.rotationDegrees;
+                document.getElementById('draftVersion').value = data.version;
+
+                showMessage('Черновик загружен');
+            } catch (error) {
+                showMessage(error.message);
+            }
+        }
+
+        async function saveDraft() {
+            const data = {
+                offsetX: Number(document.getElementById('offsetX').value),
+                offsetY: Number(document.getElementById('offsetY').value),
+                rotationDegrees: Number(document.getElementById('rotationDegrees').value),
+                version: Number(document.getElementById('draftVersion').value)
+            };
+
+            try {
+                const response = await fetch('api/admin/draft', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': csrfToken
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    showMessage(result.error || 'Не удалось сохранить черновик');
+                    return;
+                }
+
+                document.getElementById('draftVersion').value = result.version;
+                showMessage(result.message);
+            } catch (error) {
+                showMessage(error.message);
+            }
+        }
+
+        async function publishDraft() {
+            try {
+                const response = await fetch('api/admin/publish', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-Token': csrfToken
+                    }
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    showMessage(result.error || 'Не удалось опубликовать версию');
+                    return;
+                }
+
+                showMessage(
+                    result.message + '. Номер версии: ' + result.versionNumber
+                );
+            } catch (error) {
+                showMessage(error.message);
+            }
+        }
+
+        function showMessage(message) {
+            document.getElementById('message').textContent = message;
+        }
+
+        window.addEventListener('load', async function () {
+            try {
+                await getCsrfToken();
+                await loadDraft();
+            } catch (error) {
+                showMessage(error.message);
+            }
+        });
+    </script>
+</h:body>
+</html>

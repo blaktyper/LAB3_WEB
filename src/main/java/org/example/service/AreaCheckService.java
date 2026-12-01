@@ -1,29 +1,43 @@
+
 package org.example.service;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import org.example.entity.AreaVersion;
 
 @ApplicationScoped
 public class AreaCheckService {
 
-    public boolean checkHit(double x, double y, double r) {
-        if (r <= 0) {
-            throw new IllegalArgumentException("Радиус должен быть положительным");
+    public boolean checkHit(double x, double y, double r, AreaVersion version) {
+        if (!Double.isFinite(x) || !Double.isFinite(y)
+                || !Double.isFinite(r) || r <= 0) {
+            throw new IllegalArgumentException("Некорректные координаты или радиус");
         }
 
-        if (x >= 0 && y >= 0) {
-            return x <= r && y <= r / 2;
+        double translatedX = x - version.getOffsetX();
+        double translatedY = y - version.getOffsetY();
+
+        double angle = Math.toRadians(version.getRotationDegrees());
+
+        double localX = translatedX * Math.cos(angle)
+                + translatedY * Math.sin(angle);
+
+        double localY = -translatedX * Math.sin(angle)
+                + translatedY * Math.cos(angle);
+
+        if (localX >= 0 && localY >= 0) {
+            return localX <= r && localY <= r / 2;
         }
 
-        if (x <= 0 && y >= 0) {
+        if (localX <= 0 && localY >= 0) {
             return false;
         }
 
-        if (x <= 0 && y <= 0) {
-            return x * x + y * y <= r * r;
+        if (localX <= 0 && localY <= 0) {
+            return localX * localX + localY * localY <= r * r;
         }
 
-        if (x >= 0 && y <= 0) {
-            return 2 * x - y <= r;
+        if (localX >= 0 && localY <= 0) {
+            return 2 * localX - localY <= r;
         }
 
         return false;

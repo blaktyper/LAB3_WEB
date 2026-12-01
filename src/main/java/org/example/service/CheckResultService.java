@@ -91,9 +91,7 @@ public class CheckResultService {
 
         for (double[] point : points) {
             boolean hit = areaCheckService.checkHit(
-                    point[0],
-                    point[1],
-                    point[2]
+                    point[0], point[1], point[2], areaVersion
             );
 
             CheckResult result = new CheckResult(

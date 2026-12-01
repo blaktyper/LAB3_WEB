@@ -7,4 +7,24 @@
 
     <display-name>WEB_LAB3</display-name>
 
+    <servlet>
+        <servlet-name>ControllerServlet</servlet-name>
+        <servlet-class>org.example.controller.ControllerServlet</servlet-class>
+    </servlet>
+
+    <servlet-mapping>
+        <servlet-name>ControllerServlet</servlet-name>
+        <url-pattern>/api/*</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
+        <servlet-name>AreaCheckServlet</servlet-name>
+        <servlet-class>org.example.controller.AreaCheckServlet</servlet-class>
+    </servlet>
+
+    <servlet-mapping>
+        <servlet-name>AreaCheckServlet</servlet-name>
+        <url-pattern>/internal/area-check</url-pattern>
+    </servlet-mapping>
+
 </web-app>

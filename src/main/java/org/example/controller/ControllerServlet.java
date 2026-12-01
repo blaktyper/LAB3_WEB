@@ -1,4 +1,3 @@
-
 package org.example.controller;
 
 import jakarta.servlet.ServletException;
@@ -20,31 +19,45 @@ public class ControllerServlet extends HttpServlet {
 
         String path = request.getPathInfo();
 
-        if (path == null || !path.equals("/points")) {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+        if ("/points".equals(path)) {
+            String contentType = request.getContentType();
+
+            if (contentType == null
+                    || !contentType.toLowerCase().startsWith("application/json")) {
+                response.sendError(
+                        HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE
+                );
+                return;
+            }
+
+            request.setAttribute("internalApiRequest", true);
+
+            request.getRequestDispatcher("/internal/area-check")
+                    .forward(request, response);
+
             return;
         }
 
-        String contentType = request.getContentType();
-
-        if (contentType == null || !contentType.toLowerCase().startsWith("application/json")) {
-            response.sendError(
-                    HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE
-            );
-            return;
-        }
-
-        request.setAttribute("internalApiRequest", true);
-
-        request.getRequestDispatcher("/internal/area-check")
-                .forward(request, response);
+        response.sendError(HttpServletResponse.SC_NOT_FOUND);
     }
 
     @Override
     protected void doGet(
             HttpServletRequest request,
             HttpServletResponse response
-    ) throws IOException {
-        response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+    ) throws ServletException, IOException {
+
+        String path = request.getPathInfo();
+
+        if ("/history/export".equals(path)) {
+            request.setAttribute("internalApiRequest", true);
+
+            request.getRequestDispatcher("/internal/history-export")
+                    .forward(request, response);
+
+            return;
+        }
+
+        response.sendError(HttpServletResponse.SC_NOT_FOUND);
     }
 }

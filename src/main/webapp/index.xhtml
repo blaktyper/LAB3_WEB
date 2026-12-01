@@ -7,5 +7,130 @@
 </h:head>
 <h:body>
     <h1>Лабораторная работа №3</h1>
+
+    <h2>История проверок</h2>
+
+    <label>
+        Результат:
+        <select id="hit">
+            <option value="all">Все</option>
+            <option value="true">Попадание</option>
+            <option value="false">Промах</option>
+        </select>
+    </label>
+
+    <label>
+        Версия:
+        <input type="number" id="version"/>
+    </label>
+
+    <button type="button" id="apply">Применить</button>
+
+    <table border="1">
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>X</th>
+            <th>Y</th>
+            <th>R</th>
+            <th>Результат</th>
+            <th>Версия</th>
+            <th>Время</th>
+        </tr>
+        </thead>
+        <tbody id="history"></tbody>
+    </table>
+
+    <button type="button" id="previous">Назад</button>
+    <span id="pageInfo">Страница 1</span>
+    <button type="button" id="next">Далее</button>
+
+    <p id="message"></p>
+
+    <script>
+        let page = 0;
+        let totalPages = 0;
+
+        async function loadHistory(newPage) {
+            if (newPage &lt; 0 || (newPage >= totalPages &amp;&amp; newPage !== 0)) {
+                return;
+            }
+
+            page = newPage;
+
+            const params = new URLSearchParams({
+                page: page,
+                size: 10,
+                hit: document.getElementById("hit").value,
+                version: document.getElementById("version").value
+            });
+
+            if (params.get("hit") === "all") {
+                params.delete("hit");
+            }
+
+            if (!params.get("version")) {
+                params.delete("version");
+            }
+
+            const response = await fetch("api/history?" + params.toString());
+            const body = document.getElementById("history");
+            const message = document.getElementById("message");
+
+            body.replaceChildren();
+            message.textContent = "";
+
+            if (!response.ok) {
+                message.textContent = "Ошибка загрузки истории: " + response.status;
+                return;
+            }
+
+            const data = await response.json();
+            totalPages = data.totalPages;
+
+            data.results.forEach(result => {
+                const row = body.insertRow();
+
+                [
+                    result.id,
+                    result.x,
+                    result.y,
+                    result.r,
+                    result.hit ? "Попадание" : "Промах",
+                    result.version,
+                    new Date(result.createdAt).toLocaleString()
+                ].forEach(value => {
+                    row.insertCell().textContent = value;
+                });
+            });
+
+            if (data.results.length === 0) {
+                const row = body.insertRow();
+                const cell = row.insertCell();
+                cell.colSpan = 7;
+                cell.textContent = "Записей нет";
+            }
+
+            document.getElementById("pageInfo").textContent =
+                "Страница " + (page + 1) + " из " + Math.max(totalPages, 1);
+
+            document.getElementById("previous").disabled = page === 0;
+            document.getElementById("next").disabled = page + 1 >= totalPages;
+        }
+
+        document.getElementById("apply").addEventListener("click", () => {
+            loadHistory(0);
+        });
+
+        document.getElementById("previous").addEventListener("click", () => {
+            loadHistory(page - 1);
+        });
+
+        document.getElementById("next").addEventListener("click", () => {
+            loadHistory(page + 1);
+        });
+
+        loadHistory(0);
+    </script>
 </h:body>
 </html>
